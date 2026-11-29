@@ -2,16 +2,16 @@
 
 import click
 
-from guardian_runtime.cli.init import init_command
-from guardian_runtime.cli.logs import logs_command
-from guardian_runtime.cli.status import status_command
-from guardian_runtime.cli.validate import validate_command
-from guardian_runtime.cli.proxy import proxy_command
-from guardian_runtime.cli.dashboard import dashboard_command
-from guardian_runtime.cli.scan import scan_command
-from guardian_runtime.cli.convert import convert_command
 from guardian_runtime.cli.analytics import analytics_command
 from guardian_runtime.cli.clean import clean_command
+from guardian_runtime.cli.convert import convert_command
+from guardian_runtime.cli.dashboard import dashboard_command
+from guardian_runtime.cli.init import init_command
+from guardian_runtime.cli.logs import logs_command
+from guardian_runtime.cli.proxy import proxy_command
+from guardian_runtime.cli.scan import scan_command
+from guardian_runtime.cli.status import status_command
+from guardian_runtime.cli.validate import validate_command
 
 
 @click.group()

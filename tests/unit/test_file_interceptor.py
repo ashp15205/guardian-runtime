@@ -1,9 +1,10 @@
 import base64
-import json
+from unittest.mock import MagicMock, patch
+
 import pytest
-from unittest.mock import patch, MagicMock
 
 from guardian_runtime.core.file_interceptor import FileInterceptor
+
 
 @pytest.fixture
 def interceptor():

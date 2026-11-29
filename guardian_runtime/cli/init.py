@@ -1,7 +1,8 @@
 """guardian_runtime init — first-time environment setup."""
 
-import click
 from pathlib import Path
+
+import click
 
 
 @click.command("init")

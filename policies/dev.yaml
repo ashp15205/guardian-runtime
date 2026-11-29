@@ -35,12 +35,12 @@ agents:
       provider: gemini
       default_model: gemini-2.5-flash
     input_guard:
-      pii_detection: true
-      pii_entities: [aadhaar, pan, upi_id, credit_card, ssn, email, phone, secret]
+      scanner_enabled: true
+      detect_entities: [aadhaar, pan, upi_id, credit_card, ssn, email, phone, secret]
       jailbreak_detection: true
-      pii_action: block
+      scanner_action: block
     output_guard:
-      pii_detection: true
+      scanner_enabled: true
     optimizer:
       enabled: true
       whitespace_normalization: true

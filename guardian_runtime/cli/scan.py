@@ -1,8 +1,10 @@
 """guardian_runtime scan — quickly test a string against the InputGuard."""
 
 import click
-from guardian_runtime.guards.input_guard import InputGuard
+
 from guardian_runtime.core.policy import AgentPolicy
+from guardian_runtime.guards.input_guard import InputGuard
+
 
 @click.command("scan")
 @click.argument("text")

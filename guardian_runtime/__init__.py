@@ -10,9 +10,19 @@ Usage:
 from __future__ import annotations  # Python 3.9 compatibility
 
 from guardian_runtime.core.engine import GuardianRuntimeEngine
-from guardian_runtime.core.models import GuardianRuntimeBlockedError, GuardCheckResult, GuardianRuntimeResponse, Violation
-from guardian_runtime.core.policy import load_policy, OptimizerConfig
-from guardian_runtime.optimizer import DocumentConverter, InputOptimizer, OptimizeResult, ConversionResult
+from guardian_runtime.core.models import (
+    GuardCheckResult,
+    GuardianRuntimeBlockedError,
+    GuardianRuntimeResponse,
+    Violation,
+)
+from guardian_runtime.core.policy import OptimizerConfig, load_policy
+from guardian_runtime.optimizer import (
+    ConversionResult,
+    DocumentConverter,
+    InputOptimizer,
+    OptimizeResult,
+)
 
 # Version matches pyproject.toml
 __version__ = "1.3.0"
@@ -41,7 +51,7 @@ class GuardianRuntime:
         self._engine = engine
 
     @classmethod
-    def from_policy(cls, path: str) -> "GuardianRuntime":
+    def from_policy(cls, path: str) -> GuardianRuntime:
         """Load a GuardianRuntime instance from a YAML policy file."""
         policy = load_policy(path)
         engine = GuardianRuntimeEngine(policy)

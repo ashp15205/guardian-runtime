@@ -1,6 +1,6 @@
 """Unit tests for InputOptimizer."""
-from guardian_runtime.optimizer.input_optimizer import InputOptimizer
 from guardian_runtime.core.policy import OptimizerConfig
+from guardian_runtime.optimizer.input_optimizer import InputOptimizer
 
 
 def test_whitespace_normalization():

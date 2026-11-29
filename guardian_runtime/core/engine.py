@@ -4,11 +4,20 @@ from __future__ import annotations
 import sys
 from typing import Any
 
-from guardian_runtime.core.models import GuardianRuntimeBlockedError, GuardianRuntimeResponse, Violation, GuardCheckResult
+from guardian_runtime.core.models import (
+    GuardCheckResult,
+    GuardianRuntimeBlockedError,
+    GuardianRuntimeResponse,
+    Violation,
+)
 from guardian_runtime.core.policy import InteractiveMode, LLMProvider, Policy
 from guardian_runtime.core.storage import LocalStorage
 from guardian_runtime.finops.cost_calculator import estimate_cost
-from guardian_runtime.finops.token_counter import count_messages_tokens, count_tokens, messages_to_text
+from guardian_runtime.finops.token_counter import (
+    count_messages_tokens,
+    count_tokens,
+    messages_to_text,
+)
 from guardian_runtime.guards.input_guard import InputGuard
 from guardian_runtime.guards.output_guard import OutputGuard
 from guardian_runtime.logging.local import LocalLogger
@@ -84,36 +93,7 @@ class GuardianRuntimeEngine:
                 for g in opt_result.guidance:
                     self.logger.log_event("optimizer_guidance", agent_id, session_id, [], {"message": g})
                     
-        cost_config = agent_policy.cost
-        max_input = cost_config.max_input_tokens if cost_config else None
-        daily_budget = cost_config.daily_budget if cost_config else None
-        
-        # Check token limit
-        if max_input is not None and input_tokens > max_input:
-            violations.append(
-                Violation(
-                    type="token_limit",
-                    severity="high",
-                    detail=f"Input tokens ({input_tokens}) exceed limit ({max_input})",
-                    action="blocked",
-                    metadata={"input_tokens": input_tokens, "limit": max_input},
-                )
-            )
-            
-        # Check daily budget limit
-        if daily_budget is not None:
-            current_spend = self.storage.get_daily_spend()
-            estimated_input_cost = estimate_cost(input_tokens, 0, model_name)
-            if current_spend + estimated_input_cost > daily_budget:
-                violations.append(
-                    Violation(
-                        type="budget_exceeded",
-                        severity="critical",
-                        detail=f"Daily budget of ${daily_budget:.2f} exceeded. Current spend: ${current_spend:.2f}. Update 'daily_budget' in policy.yaml to continue.",
-                        action="blocked",
-                        metadata={"current_spend": current_spend, "budget": daily_budget},
-                    )
-                )
+        violations.extend(self._budget_violations(agent_policy, input_tokens, model_name, session_id))
 
         if any(v.action == "blocked" for v in violations):
             response = self._blocked_response(
@@ -252,34 +232,7 @@ class GuardianRuntimeEngine:
                 for g in opt_result.guidance:
                     self.logger.log_event("optimizer_guidance", agent_id, session_id, [], {"message": g})
                     
-        cost_config = agent_policy.cost
-        max_input = cost_config.max_input_tokens if cost_config else None
-        daily_budget = cost_config.daily_budget if cost_config else None
-        
-        if max_input is not None and input_tokens > max_input:
-            violations.append(
-                Violation(
-                    type="token_limit",
-                    severity="high",
-                    detail=f"Input tokens ({input_tokens}) exceed limit ({max_input})",
-                    action="blocked",
-                    metadata={"input_tokens": input_tokens, "limit": max_input},
-                )
-            )
-            
-        if daily_budget is not None:
-            current_spend = self.storage.get_daily_spend()
-            estimated_input_cost = estimate_cost(input_tokens, 0, model_name)
-            if current_spend + estimated_input_cost > daily_budget:
-                violations.append(
-                    Violation(
-                        type="budget_exceeded",
-                        severity="critical",
-                        detail=f"Daily budget of ${daily_budget:.2f} exceeded. Current spend: ${current_spend:.2f}. Update 'daily_budget' in policy.yaml to continue.",
-                        action="blocked",
-                        metadata={"current_spend": current_spend, "budget": daily_budget},
-                    )
-                )
+        violations.extend(self._budget_violations(agent_policy, input_tokens, model_name, session_id))
 
         if any(v.action == "blocked" for v in violations):
             response = self._blocked_response(
@@ -406,6 +359,49 @@ class GuardianRuntimeEngine:
         provider = get_provider(key)
         self._providers[key] = provider
         return provider
+
+    def _budget_violations(
+        self, agent_policy, input_tokens: int, model_name: str, session_id: str | None
+    ) -> list[Violation]:
+        """Evaluate deterministic pre-flight limits before any provider call."""
+        config = agent_policy.cost
+        if config is None:
+            return []
+
+        violations: list[Violation] = []
+        estimated_input_cost = estimate_cost(input_tokens, 0, model_name)
+        if config.max_input_tokens is not None and input_tokens > config.max_input_tokens:
+            violations.append(Violation(
+                type="token_limit", severity="high",
+                detail=f"Input tokens ({input_tokens}) exceed limit ({config.max_input_tokens})",
+                action="blocked", metadata={"input_tokens": input_tokens, "limit": config.max_input_tokens},
+            ))
+
+        limits = (
+            ("daily_budget", config.daily_budget, self.storage.get_daily_spend()),
+            ("monthly_budget", config.monthly_budget, self.storage.get_monthly_spend()),
+        )
+        for limit_name, limit, current_spend in limits:
+            if limit is not None and current_spend + estimated_input_cost > limit:
+                violations.append(Violation(
+                    type="budget_exceeded", severity="critical",
+                    detail=(f"{limit_name.replace('_', ' ').title()} of ${limit:.2f} exceeded. "
+                            f"Current spend: ${current_spend:.2f}."),
+                    action="blocked",
+                    metadata={"period": limit_name, "current_spend": current_spend, "budget": limit},
+                ))
+
+        if session_id is not None:
+            session_spend = self._session_spend.get(session_id, 0.0)
+            if session_spend + estimated_input_cost > config.per_session_limit:
+                violations.append(Violation(
+                    type="session_budget_exceeded", severity="critical",
+                    detail=(f"Session budget of ${config.per_session_limit:.2f} exceeded. "
+                            f"Current session spend: ${session_spend:.2f}."),
+                    action="blocked",
+                    metadata={"current_spend": session_spend, "budget": config.per_session_limit},
+                ))
+        return violations
 
     @staticmethod
     def _resolve_provider_name(agent_policy, override: str | None) -> str:

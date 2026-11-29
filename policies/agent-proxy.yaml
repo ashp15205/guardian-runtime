@@ -9,9 +9,10 @@ agents:
       provider: openai
       default_model: gpt-4o-mini
     input_guard:
-      pii_detection: true
+      scanner_enabled: true
+      detect_entities: [secret]
       jailbreak_detection: true
-      pii_action: block
+      scanner_action: block
     optimizer:
       enabled: true
     cost:

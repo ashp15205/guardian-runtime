@@ -9,13 +9,10 @@ agents:
       provider: openai
       default_model: gpt-4o-mini
     input_guard:
-      pii_detection: true
-      pii_entities: [aadhaar, pan, upi_id, credit_card, ssn, email, phone, secret]
+      scanner_enabled: true
+      detect_entities: [aadhaar, pan, upi_id, credit_card, ssn, email, phone, secret]
       jailbreak_detection: true
     output_guard:
-      hallucination_check: false   # disabled for minimal setup (no context needed)
-      hallucination_provider: openai
-      hallucination_model: gpt-4o-mini
-      pii_detection: true
+      scanner_enabled: true
     cost:
       per_session_limit: 1.00

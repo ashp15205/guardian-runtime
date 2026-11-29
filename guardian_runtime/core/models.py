@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Optional
+from typing import Any
 
 
 @dataclass
@@ -13,8 +13,8 @@ class Violation:
     severity: str  # low, medium, high, critical
     detail: str
     action: str = "blocked"
-    line_number: Optional[int] = None
-    trigger_string: Optional[str] = None
+    line_number: int | None = None
+    trigger_string: str | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
 
 
@@ -24,7 +24,7 @@ class GuardCheckResult:
 
     allowed: bool
     violations: list[Violation] = field(default_factory=list)
-    processed_text: Optional[str] = None  # redacted text when action is redact
+    processed_text: str | None = None  # redacted text when action is redact
 
 
 @dataclass
@@ -34,8 +34,8 @@ class GuardianRuntimeResponse:
     content: str
     blocked: bool
     violations: list[Violation] = field(default_factory=list)
-    model: Optional[str] = None
-    provider: Optional[str] = None
+    model: str | None = None
+    provider: str | None = None
     input_tokens: int = 0
     output_tokens: int = 0
     estimated_cost_usd: float = 0.0

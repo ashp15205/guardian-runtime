@@ -12,10 +12,20 @@ from __future__ import annotations  # Python 3.9 compatibility
 
 from enum import Enum
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import yaml
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+
+class StrictPolicyModel(BaseModel):
+    """Base model for policies.
+
+    A security policy must never silently ignore a misspelled setting: doing so
+    can leave users believing a protection is enabled when it is not.
+    """
+
+    model_config = ConfigDict(extra="forbid")
 
 
 # ---------------------------------------------------------------------------
@@ -64,10 +74,10 @@ class InteractiveMode(str, Enum):
     WARN_ASK = "warn_ask"
 
 
-class LLMConfig(BaseModel):
+class LLMConfig(StrictPolicyModel):
     """Per-agent LLM provider settings."""
     provider: LLMProvider = LLMProvider.OPENAI
-    default_model: Optional[str] = None
+    default_model: str | None = None
 
 
 class LoopAction(str, Enum):
@@ -94,7 +104,7 @@ class PolicyValidationError(Exception):
         errors: List of Pydantic validation error dicts.
     """
 
-    def __init__(self, message: str, errors: Optional[List[Dict[str, Any]]] = None):
+    def __init__(self, message: str, errors: list[dict[str, Any]] | None = None):
         super().__init__(message)
         self.errors = errors or []
 
@@ -103,26 +113,26 @@ class PolicyValidationError(Exception):
 # Config sub-models
 # ---------------------------------------------------------------------------
 
-class ScopeConfig(BaseModel):
+class ScopeConfig(StrictPolicyModel):
     """Topic-scoping configuration for the Input Guard."""
-    allowed_topics: List[str] = Field(default_factory=list)
+    allowed_topics: list[str] = Field(default_factory=list)
     block_message: str = "This topic is outside my scope."
 
 
-class InputGuardConfig(BaseModel):
+class InputGuardConfig(StrictPolicyModel):
     """Configuration for the Input Guard pipeline."""
     scanner_enabled: bool = True
-    detect_entities: List[str] = Field(
+    detect_entities: list[str] = Field(
         default_factory=lambda: ["secret"],
         description="List of entities to detect. Defaults to secrets only for developer workflows.",
     )
     scanner_action: ScannerAction = ScannerAction.BLOCK
     jailbreak_detection: bool = True
-    scope: Optional[ScopeConfig] = None
+    scope: ScopeConfig | None = None
 
     @field_validator("detect_entities")
     @classmethod
-    def validate_detect_entities(cls, v: List[str]) -> List[str]:
+    def validate_detect_entities(cls, v: list[str]) -> list[str]:
         """Ensure every entity name matches a known PIIType value."""
         invalid = [e for e in v if e not in VALID_PII_ENTITIES]
         if invalid:
@@ -133,89 +143,89 @@ class InputGuardConfig(BaseModel):
         return v
 
 
-class OutputGuardConfig(BaseModel):
+class OutputGuardConfig(StrictPolicyModel):
     """Configuration for the Output Guard pipeline."""
     scanner_enabled: bool = True
     profanity_filter: bool = False
-    competitor_block: List[str] = Field(default_factory=list)
+    competitor_block: list[str] = Field(default_factory=list)
 
 
-class AutoDowngradeConfig(BaseModel):
+class AutoDowngradeConfig(StrictPolicyModel):
     """Auto-downgrade model when budget threshold is reached."""
     enabled: bool = False
     threshold: float = Field(default=0.80, ge=0.0, le=1.0)
     target_model: str = "gpt-3.5-turbo"
 
 
-class LoopConfig(BaseModel):
+class LoopConfig(StrictPolicyModel):
     """Semantic loop detection settings."""
     max_retries: int = Field(default=3, ge=1)
     similarity_threshold: float = Field(default=0.90, ge=0.0, le=1.0)
     action: LoopAction = LoopAction.BLOCK_AND_ALERT
 
 
-class CostConfig(BaseModel):
+class CostConfig(StrictPolicyModel):
     """FinOps budget and cost control settings."""
     daily_budget: float = Field(default=10.00, ge=0.0)
-    monthly_budget: Optional[float] = Field(default=None, ge=0.0)
+    monthly_budget: float | None = Field(default=None, ge=0.0)
     per_session_limit: float = Field(default=0.50, ge=0.0)
-    max_input_tokens: Optional[int] = Field(
+    max_input_tokens: int | None = Field(
         default=None,
         ge=1,
         description="Block LLM call when input exceeds this token count.",
     )
     currency: str = "USD"
-    auto_downgrade: Optional[AutoDowngradeConfig] = None
-    loop_detection: Optional[LoopConfig] = None
+    auto_downgrade: AutoDowngradeConfig | None = None
+    loop_detection: LoopConfig | None = None
 
 
-class RateLimitConfig(BaseModel):
+class RateLimitConfig(StrictPolicyModel):
     """Rate limit for a specific tool."""
     max_calls: int = Field(ge=1)
     per: str = "session"  # "session" | "minute" | "hour"
     cooldown_seconds: int = Field(default=0, ge=0)
 
 
-class ArgRuleConfig(BaseModel):
+class ArgRuleConfig(StrictPolicyModel):
     """Argument validation rule for a tool parameter."""
     type: str = "string"  # "string" | "int" | "enum"
-    pattern: Optional[str] = None
-    values: Optional[List[str]] = None
+    pattern: str | None = None
+    values: list[str] | None = None
 
 
-class ToolConfig(BaseModel):
+class ToolConfig(StrictPolicyModel):
     """Tool governance configuration."""
-    allowed: List[str] = Field(default_factory=list)
-    denied: List[str] = Field(default_factory=list)
-    rate_limits: Dict[str, RateLimitConfig] = Field(default_factory=dict)
-    argument_validation: Dict[str, Dict[str, ArgRuleConfig]] = Field(
+    allowed: list[str] = Field(default_factory=list)
+    denied: list[str] = Field(default_factory=list)
+    rate_limits: dict[str, RateLimitConfig] = Field(default_factory=dict)
+    argument_validation: dict[str, dict[str, ArgRuleConfig]] = Field(
         default_factory=dict
     )
 
 
-class LoggingConfig(BaseModel):
+class LoggingConfig(StrictPolicyModel):
     """Logging configuration."""
     sink: LogSink = LogSink.JSONL
     log_level: LogLevel = LogLevel.ALL
     retention_days: int = Field(default=30, ge=1)
 
 
-class AlertConfig(BaseModel):
+class AlertConfig(StrictPolicyModel):
     """Alert/notification configuration (v0.2+)."""
-    slack_webhook: Optional[str] = None
-    email: Optional[str] = None
+    slack_webhook: str | None = None
+    email: str | None = None
 
 
-class ComplianceConfig(BaseModel):
+class ComplianceConfig(StrictPolicyModel):
     """Compliance framework configuration."""
-    frameworks: List[str] = Field(default_factory=list)  # e.g. ["dpdp", "gdpr"]
+    frameworks: list[str] = Field(default_factory=list)  # e.g. ["dpdp", "gdpr"]
 
 
-class OptimizerConfig(BaseModel):
+class OptimizerConfig(StrictPolicyModel):
     """Input optimization settings."""
     enabled: bool = True
     whitespace_normalization: bool = True
-    max_history_messages: Optional[int] = Field(
+    max_history_messages: int | None = Field(
         default=None, ge=1,
         description="Keep only the last N user/assistant turns. System prompt always kept."
     )
@@ -237,21 +247,21 @@ class OptimizerConfig(BaseModel):
 # Agent-level policy
 # ---------------------------------------------------------------------------
 
-class AgentPolicy(BaseModel):
+class AgentPolicy(StrictPolicyModel):
     """Complete policy for a single agent."""
-    llm: Optional[LLMConfig] = None
-    input_guard: Optional[InputGuardConfig] = Field(default_factory=InputGuardConfig)
-    output_guard: Optional[OutputGuardConfig] = None
-    cost: Optional[CostConfig] = Field(default_factory=CostConfig)
-    tools: Optional[ToolConfig] = None
-    optimizer: Optional[OptimizerConfig] = Field(default_factory=OptimizerConfig)
+    llm: LLMConfig | None = None
+    input_guard: InputGuardConfig | None = Field(default_factory=InputGuardConfig)
+    output_guard: OutputGuardConfig | None = None
+    cost: CostConfig | None = Field(default_factory=CostConfig)
+    tools: ToolConfig | None = None
+    optimizer: OptimizerConfig | None = Field(default_factory=OptimizerConfig)
 
 
 # ---------------------------------------------------------------------------
 # Root Policy model
 # ---------------------------------------------------------------------------
 
-class Policy(BaseModel):
+class Policy(StrictPolicyModel):
     """Root policy model — represents a complete guardian_runtime_policy.yaml file.
 
     Usage:
@@ -260,15 +270,15 @@ class Policy(BaseModel):
     """
     version: str = "1.0"
     name: str = "default"
-    environment: Optional[str] = None  # "dev" | "staging" | "production"
+    environment: str | None = None  # "dev" | "staging" | "production"
     interactive_mode: InteractiveMode = InteractiveMode.OFF
-    agents: Dict[str, AgentPolicy] = Field(default_factory=dict)
-    logging: Optional[LoggingConfig] = None
-    alerts: Optional[AlertConfig] = None
-    compliance: Optional[ComplianceConfig] = None
+    agents: dict[str, AgentPolicy] = Field(default_factory=dict)
+    logging: LoggingConfig | None = None
+    alerts: AlertConfig | None = None
+    compliance: ComplianceConfig | None = None
 
     @model_validator(mode="after")
-    def ensure_default_agent(self) -> "Policy":
+    def ensure_default_agent(self) -> Policy:
         """Ensure there is at least a 'default' agent entry."""
         if not self.agents:
             self.agents = {"default": AgentPolicy()}
@@ -310,7 +320,7 @@ def load_policy(path: str | Path) -> Policy:
     if not path.exists():
         raise FileNotFoundError(f"Policy file not found: {path}")
 
-    with open(path, "r") as f:
+    with open(path) as f:
         raw = yaml.safe_load(f)
 
     if raw is None:

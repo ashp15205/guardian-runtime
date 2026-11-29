@@ -1,10 +1,9 @@
 """Per-model cost tables and cost estimation."""
 from __future__ import annotations
 
-import os
-import yaml
 from pathlib import Path
-from filelock import FileLock
+
+import yaml
 
 # Default Cost per 1,000 tokens in USD
 DEFAULT_MODEL_COST_PER_1K: dict[str, dict[str, float]] = {
@@ -27,18 +26,18 @@ GUARDIAN_RUNTIME_DIR = Path.home() / ".guardian_runtime"
 PRICING_FILE = GUARDIAN_RUNTIME_DIR / "pricing.yaml"
 
 def _load_pricing() -> dict[str, dict[str, float]]:
-    GUARDIAN_RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
-    with FileLock(str(PRICING_FILE) + ".lock", timeout=5):
-        if not PRICING_FILE.exists():
-            with open(PRICING_FILE, "w", encoding="utf-8") as f:
-                yaml.safe_dump(DEFAULT_MODEL_COST_PER_1K, f, default_flow_style=False)
-            return DEFAULT_MODEL_COST_PER_1K
-        
-        try:
-            with open(PRICING_FILE, "r", encoding="utf-8") as f:
-                return yaml.safe_load(f) or DEFAULT_MODEL_COST_PER_1K
-        except Exception:
-            return DEFAULT_MODEL_COST_PER_1K
+    """Load an optional local pricing override without mutating on import."""
+    if not PRICING_FILE.exists():
+        return DEFAULT_MODEL_COST_PER_1K
+
+    try:
+        with open(PRICING_FILE, encoding="utf-8") as f:
+            pricing = yaml.safe_load(f)
+            if not isinstance(pricing, dict):
+                return DEFAULT_MODEL_COST_PER_1K
+            return pricing
+    except (OSError, yaml.YAMLError):
+        return DEFAULT_MODEL_COST_PER_1K
 
 MODEL_COST_PER_1K = _load_pricing()
 

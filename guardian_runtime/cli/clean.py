@@ -1,8 +1,10 @@
 """guardian_runtime clean — delete all local tracking data and policies."""
 
 import shutil
-import click
 from pathlib import Path
+
+import click
+
 
 @click.command("clean")
 def clean_command() -> None:

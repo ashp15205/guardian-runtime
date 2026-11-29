@@ -45,9 +45,9 @@ def proxy_command(port: int, host: str, policy: str | None, reload: bool, open_d
     Aider:        OPENAI_BASE_URL=http://localhost:8080 aider
     Cursor:       Settings → API Base → http://localhost:8080
     """
+    import os
     import pathlib
     import sys
-    import os
 
     try:
         import uvicorn
@@ -69,17 +69,17 @@ def proxy_command(port: int, host: str, policy: str | None, reload: bool, open_d
 
     click.echo("\n")
     click.echo("  ⛨  GuardianRuntime Runtime Proxy")
-    click.echo(f"  ─────────────────────────────────────────")
+    click.echo("  ─────────────────────────────────────────")
     click.echo(f"  Listening on : http://{host}:{port}")
     click.echo(f"  Policy       : {policy_display}")
     click.echo(f"  Dashboard    : http://{host}:{port}/dashboard")
-    click.echo(f"")
-    click.echo(f"  Agent setup:")
+    click.echo("")
+    click.echo("  Agent setup:")
     click.echo(f"    Claude Code  →  ANTHROPIC_BASE_URL=http://localhost:{port} claude")
     click.echo(f"    Aider        →  OPENAI_BASE_URL=http://localhost:{port} aider")
     click.echo(f"    Cursor       →  Settings → API Base → http://localhost:{port}")
-    click.echo(f"")
-    click.echo(f"  Press Ctrl+C to stop.\n")
+    click.echo("")
+    click.echo("  Press Ctrl+C to stop.\n")
 
     if open_dashboard:
         import threading

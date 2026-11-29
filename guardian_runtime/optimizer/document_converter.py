@@ -12,8 +12,8 @@ try:
 except ImportError:
     MARKITDOWN_AVAILABLE = False
 
-from guardian_runtime.optimizer.models import ConversionResult
 from guardian_runtime.finops.token_counter import count_tokens
+from guardian_runtime.optimizer.models import ConversionResult
 
 
 class DocumentConverter:

@@ -23,12 +23,13 @@ from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, StreamingResponse, HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
-from guardian_runtime.core.policy import load_policy, Policy
-from guardian_runtime.core.storage import LocalStorage
+from guardian_runtime.core.engine import GuardianRuntimeEngine
 from guardian_runtime.core.file_interceptor import FileInterceptor
+from guardian_runtime.core.policy import Policy, load_policy
+from guardian_runtime.core.storage import LocalStorage
 
 # ---------------------------------------------------------------------------
 # App factory — called with the loaded policy so tests can inject mocks
@@ -65,9 +66,8 @@ def create_proxy_app(policy_path: str | None = None) -> FastAPI:
     # Helpers
     # ------------------------------------------------------------------
 
-    def _get_guardian_runtime() -> "GuardianRuntimeEngine":
+    def _get_guardian_runtime() -> GuardianRuntimeEngine:
         """Build a GuardianRuntimeEngine."""
-        from guardian_runtime.core.engine import GuardianRuntimeEngine
         return GuardianRuntimeEngine(policy=policy, storage=storage)
 
     def _identify_tool(request: Request) -> str:
@@ -407,8 +407,11 @@ def create_proxy_app(policy_path: str | None = None) -> FastAPI:
         if stream:
             async def _sse():
                 import json as _json
-                import uuid, time
+                import time
+                import uuid
+
                 from starlette.concurrency import run_in_threadpool
+
                 from guardian_runtime.core.models import GuardianRuntimeResponse
 
                 sync_gen = engine.stream(
@@ -565,7 +568,9 @@ def create_proxy_app(policy_path: str | None = None) -> FastAPI:
             async def _sse():
                 import json as _json
                 import uuid
+
                 from starlette.concurrency import run_in_threadpool
+
                 from guardian_runtime.core.models import GuardianRuntimeResponse
 
                 sync_gen = engine.stream(
@@ -783,7 +788,9 @@ def create_proxy_app(policy_path: str | None = None) -> FastAPI:
         
         async def _sse():
             import json as _json
+
             from starlette.concurrency import run_in_threadpool
+
             from guardian_runtime.core.models import GuardianRuntimeResponse
 
             sync_gen = engine.stream(

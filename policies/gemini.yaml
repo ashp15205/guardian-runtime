@@ -11,12 +11,11 @@ agents:
       provider: gemini
       default_model: gemini-2.5-flash
     input_guard:
-      pii_detection: true
-      pii_entities: [aadhaar, pan, upi_id, credit_card, ssn, email, phone, secret]
+      scanner_enabled: true
+      detect_entities: [aadhaar, pan, upi_id, credit_card, ssn, email, phone, secret]
       jailbreak_detection: true
     output_guard:
-      pii_detection: true
-      hallucination_check: false
+      scanner_enabled: true
     cost:
       max_input_tokens: 8000
       per_session_limit: 1.00

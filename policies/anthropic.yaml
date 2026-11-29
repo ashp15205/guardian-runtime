@@ -11,12 +11,11 @@ agents:
       provider: anthropic
       default_model: claude-3-5-haiku-latest
     input_guard:
-      pii_detection: true
-      pii_entities: [aadhaar, pan, upi_id, credit_card, ssn, email, phone, secret]
+      scanner_enabled: true
+      detect_entities: [aadhaar, pan, upi_id, credit_card, ssn, email, phone, secret]
       jailbreak_detection: true
     output_guard:
-      pii_detection: true
-      hallucination_check: false
+      scanner_enabled: true
     optimizer:
       enabled: true
       whitespace_normalization: true

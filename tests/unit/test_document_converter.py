@@ -1,8 +1,8 @@
 """Unit tests for DocumentConverter."""
-import pytest
 from unittest.mock import MagicMock, patch
 
-from guardian_runtime.optimizer.document_converter import DocumentConverter
+import pytest
+
 
 @patch("guardian_runtime.optimizer.document_converter.MARKITDOWN_AVAILABLE", True)
 def test_convert_document_raises_if_not_found():

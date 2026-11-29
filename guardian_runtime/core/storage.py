@@ -20,6 +20,7 @@ class LocalStorage:
         self.base_dir = base_dir or GUARDIAN_RUNTIME_DIR
         self.usage_file = self.base_dir / "usage.json"
         self.history_file = self.base_dir / "logs" / "events.jsonl"
+        self.spend_ledger_file = self.base_dir / "spend.jsonl"
 
     def increment_usage(self) -> int:
         today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
@@ -60,8 +61,34 @@ class LocalStorage:
             usage["spend_usd"] = float(usage.get("spend_usd", 0.0)) + amount_usd
             with open(self.usage_file, "w", encoding="utf-8") as f:
                 json.dump(usage, f, indent=2)
+
+            # Retain an append-only local ledger so monthly caps survive the
+            # daily usage-file rollover.
+            with open(self.spend_ledger_file, "a", encoding="utf-8") as f:
+                f.write(json.dumps({
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                    "amount_usd": amount_usd,
+                }) + "\n")
                 
         return usage["spend_usd"]
+
+    def get_monthly_spend(self) -> float:
+        """Return recorded spend for the current UTC calendar month."""
+        if not self.spend_ledger_file.exists():
+            return 0.0
+
+        month = datetime.now(timezone.utc).strftime("%Y-%m")
+        total = 0.0
+        with FileLock(str(self.spend_ledger_file) + ".lock", timeout=5):
+            with open(self.spend_ledger_file, encoding="utf-8") as f:
+                for line in f:
+                    try:
+                        entry = json.loads(line)
+                        if str(entry.get("timestamp", "")).startswith(month):
+                            total += float(entry.get("amount_usd", 0.0))
+                    except (TypeError, ValueError, json.JSONDecodeError):
+                        continue
+        return round(total, 6)
 
     def get_daily_spend(self) -> float:
         today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
@@ -112,7 +139,7 @@ class LocalStorage:
             return analytics
             
         with FileLock(str(self.history_file) + ".lock", timeout=5):
-            with open(self.history_file, "r", encoding="utf-8") as f:
+            with open(self.history_file, encoding="utf-8") as f:
                 for line in f:
                     if not line.strip():
                         continue
@@ -162,7 +189,7 @@ class LocalStorage:
             }
             
         with FileLock(str(self.history_file) + ".lock", timeout=5):
-            with open(self.history_file, "r", encoding="utf-8") as f:
+            with open(self.history_file, encoding="utf-8") as f:
                 for line in f:
                     if not line.strip():
                         continue
@@ -209,7 +236,7 @@ class LocalStorage:
             return list(series.values())
 
         with FileLock(str(self.history_file) + ".lock", timeout=5):
-            with open(self.history_file, "r", encoding="utf-8") as f:
+            with open(self.history_file, encoding="utf-8") as f:
                 for line in f:
                     if not line.strip():
                         continue

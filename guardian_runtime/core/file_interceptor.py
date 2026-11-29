@@ -9,7 +9,9 @@ import uuid
 from dataclasses import dataclass
 from typing import Any
 
-from guardian_runtime.core.models import GuardianRuntimeBlockedError, GuardianRuntimeResponse, Violation
+from guardian_runtime.core.models import (
+    Violation,
+)
 from guardian_runtime.guards.validators.pii import PIIDetector, PIIType
 
 try:
@@ -61,7 +63,6 @@ class FileInterceptor:
                 new_messages.append(msg)
                 continue
                 
-            role = msg.get("role")
             content = msg.get("content")
             
             if not content or isinstance(content, str):

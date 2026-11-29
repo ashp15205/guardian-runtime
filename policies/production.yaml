@@ -10,8 +10,8 @@ agents:
       provider: openai
       default_model: gpt-4o-mini
     input_guard:
-      pii_detection: true
-      pii_entities:
+      scanner_enabled: true
+      detect_entities:
         - aadhaar
         - pan
         - upi_id
@@ -21,11 +21,10 @@ agents:
         - phone
         - passport
         - secret
-      pii_action: block
+      scanner_action: block
       jailbreak_detection: true
     output_guard:
-      pii_detection: true
-      hallucination_check: false
+      scanner_enabled: true
     cost:
       daily_budget: 50.00
       per_session_limit: 2.00

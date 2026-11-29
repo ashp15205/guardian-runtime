@@ -1,19 +1,16 @@
 """guardian_runtime status — show current usage and system state."""
 
 import json
-import click
 
-from guardian_runtime.core.storage import LocalStorage
+import click
 
 
 @click.command("status")
 def status_command() -> None:
     """Show current usage analytics and active guards."""
-    storage = LocalStorage()
-
     click.echo("⛨  GuardianRuntime — System Status")
     click.echo("─" * 40)
-    click.echo(f"Status:       ACTIVE (open source, no limits)")
+    click.echo("Status:       ACTIVE (open source, no limits)")
 
     # Aggregate tokens and cost from logs
     from guardian_runtime.logging.local import LOGS_DIR

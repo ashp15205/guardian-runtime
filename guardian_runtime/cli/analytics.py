@@ -1,6 +1,9 @@
-import click
 from datetime import datetime, timezone
+
+import click
+
 from guardian_runtime.core.storage import LocalStorage
+
 
 @click.command("analytics")
 @click.option("--all", "show_all", is_flag=True, help="Show all-time analytics instead of just today.")
@@ -36,7 +39,7 @@ def analytics_command(show_all: bool) -> None:
             reasons = ", ".join(f"{count} {r}" for r, count in data['block_reasons'].items())
             click.secho(f"  Blocked:    {blocked_count} ({reasons})", fg="red")
         else:
-            click.echo(f"  Blocked:    0")
+            click.echo("  Blocked:    0")
             
         click.echo(f"  Tokens:     {data['tokens']:,}")
 

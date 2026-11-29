@@ -46,12 +46,12 @@ def dashboard_command(port: int, host: str, no_browser: bool):
 
     click.echo("\n")
     click.echo("  ⛨  GuardianRuntime Dashboard")
-    click.echo(f"  ─────────────────────────────────────────")
+    click.echo("  ─────────────────────────────────────────")
     click.echo(f"  URL          : {url}")
-    click.echo(f"  Data source  : ~/.guardian_runtime/logs/")
-    click.echo(f"  Auto-refresh : every 5 seconds")
-    click.echo(f"")
-    click.echo(f"  Press Ctrl+C to stop.\n")
+    click.echo("  Data source  : ~/.guardian_runtime/logs/")
+    click.echo("  Auto-refresh : every 5 seconds")
+    click.echo("")
+    click.echo("  Press Ctrl+C to stop.\n")
 
     if not no_browser:
         def _open():

@@ -1,14 +1,15 @@
-import click
-import os
 from pathlib import Path
+
+import click
 
 try:
     from markitdown import MarkItDown
 except ImportError:
     MarkItDown = None
 
-from guardian_runtime.finops.token_counter import count_tokens
 from guardian_runtime.finops.cost_calculator import estimate_cost
+from guardian_runtime.finops.token_counter import count_tokens
+
 
 @click.command()
 @click.argument("path", type=click.Path(exists=True, dir_okay=False))
