@@ -195,12 +195,21 @@ class ArgRuleConfig(StrictPolicyModel):
 
 class ToolConfig(StrictPolicyModel):
     """Tool governance configuration."""
+    default_action: str = "deny"  # allow | deny | approval_required
     allowed: list[str] = Field(default_factory=list)
     denied: list[str] = Field(default_factory=list)
+    approval_required: list[str] = Field(default_factory=list)
     rate_limits: dict[str, RateLimitConfig] = Field(default_factory=dict)
     argument_validation: dict[str, dict[str, ArgRuleConfig]] = Field(
         default_factory=dict
     )
+
+    @field_validator("default_action")
+    @classmethod
+    def validate_default_action(cls, value: str) -> str:
+        if value not in {"allow", "deny", "approval_required"}:
+            raise ValueError("default_action must be allow, deny, or approval_required")
+        return value
 
 
 class LoggingConfig(StrictPolicyModel):

@@ -1,345 +1,240 @@
-<p align="center">
-  <img src="https://img.shields.io/badge/Guardian_Runtime-v1.3.0-00ff88?style=for-the-badge&logo=shield&logoColor=black" alt="v1.3.0">
-  <img src="https://img.shields.io/github/stars/ashp15205/guardian-runtime?style=for-the-badge&logo=github&color=gold" alt="GitHub Stars">
-  <img src="https://img.shields.io/badge/license-MIT-blue?style=for-the-badge" alt="MIT">
-  <img src="https://img.shields.io/pypi/pyversions/guardian-runtime.svg?style=for-the-badge&logo=python" alt="Python">
-</p>
+# Guardian Runtime
 
-<h1 align="center">Guardian Runtime</h1>
+## Local-first security and governance for AI applications
 
-<p align="center">
-  <strong>Guardian Runtime sits securely on your machine, acting as a bodyguard for your code.<br>
-  Whenever you use AI tools like Cursor or Claude Code, it scans every prompt locally to stop sensitive secrets and PII from reaching the cloud.<br>
-  It also tracks your API spending to prevent surprise bills, all without slowing you down.</strong>
-</p>
+Guard the boundary between your agent and the cloud.
 
+[![Version](https://img.shields.io/badge/version-1.3.0-00ff88?style=for-the-badge)](https://github.com/ashp15205/guardian-runtime/releases) [![PyPI](https://img.shields.io/pypi/v/guardian-runtime?style=for-the-badge)](https://pypi.org/project/guardian-runtime/) [![License](https://img.shields.io/badge/license-MIT-blue?style=for-the-badge)](LICENSE)
 
-<p align="center">
-  <a href="https://star-history.com/#ashp15205/guardian-runtime&Date">
-    <img src="star-history-202675.png" alt="Star History Chart">
-  </a>
-</p>
+Guardian Runtime is an offline-first Python SDK and local HTTP gateway that inspects AI traffic before it reaches external model providers. It protects prompts, files, responses, budgets, and policy decisions without requiring a hosted service or changing your agent framework.
 
-<p align="center">
-  <a href="https://buymeacoffee.com/ashishp05"><img src="https://img.shields.io/badge/Buy_Me_A_Coffee-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black" alt="Buy Me A Coffee"></a>
-</p>
+[Quickstart](#quickstart) · [Why Guardian](#why-guardian) · [Architecture](#how-it-works) · [Policies](#policies) · [Contributing](#contributing)
 
-<p align="center">
-  🌐 <strong>Docs & Demo:</strong> <a href="https://ashp15205.github.io/guardian-runtime/">ashp15205.github.io/guardian-runtime</a><br>
-  📦 <strong>PyPI:</strong> <a href="https://pypi.org/project/guardian-runtime/">pypi.org/project/guardian-runtime</a>
-</p>
+## News
 
----
+- **2026-11** — Strict policy validation, corrected examples, monthly/session budgets, and deterministic tool-policy foundations.
+- **2026-11** — 39 automated tests pass; Ruff, compilation, policy validation, dependency checks, and wheel builds are clean.
+- **Next** — Provider contract tests, safe logging, filesystem/shell adapters, and MCP governance.
 
-## What is Guardian Runtime?
+## Why Guardian
 
-Guardian Runtime is a **local HTTP proxy** that runs entirely on your own machine. It sits between your AI coding tool and the cloud, inspecting every prompt before it leaves your infrastructure.
+AI agents are useful because they can see context and take action. That also creates a security boundary:
 
-```
-  Your AI Tool                  Guardian Runtime              Cloud LLM
-  (Claude Code / Cursor)        (localhost:8080)              (OpenAI / Anthropic / Gemini)
-         │                             │                              │
-         │  Prompt + Files             │                              │
-         │ ──────────────────────────▶ │                              │
-         │                             │    Secret Scanner            │
-         │                             │    PII Detector              │
-         │                             │    Doc Converter (PDF→MD)    │
-         │                             │    Token Counter             │
-         │                             │    Budget Guard              │
-         │                             │    Jailbreak Detector        │
-         │                             │                              │
-         │  [BLOCKED] ◀──────────────  │  ✗ Threat found              │
-         │  "line 3: AWS key. y/n?"    │                              │
-         │                             │ ───────────────────────────▶ │
-         │ Optimized Response ◀─────── │ ◀──────────────────────────  │
+```text
+Agent / coding assistant
+        │ prompts · files · retrieved context · tool proposals
+        ▼
+Guardian Runtime  ← inspect · redact · block · budget · audit
+        ▼
+LLM provider / external service
 ```
 
-**All data stays on your machine.** Your API keys live in a local `.env` file. All logs write to `~/.guardian_runtime/`. Nothing leaves without clearance.
+Use Guardian when an agent can access credentials, personal data, large documents, paid model APIs, or external tools.
 
----
+| Situation | Guardian helps with |
+| --- | --- |
+| Prompts contain credentials or personal data | Detect and block or redact secrets and PII locally |
+| An agent can run for hours | Enforce input, daily, monthly, and session budgets |
+| You use multiple providers | Normalize OpenAI, Anthropic, and Gemini traffic behind one gateway |
+| You work with large files | Inspect code files and convert supported documents to Markdown |
+| You need a local audit trail | Record decisions, token usage, cost, and violations locally |
+| You are building agent governance | Start with strict YAML policies and deterministic tool decisions |
 
-## Table of Contents
+## What it is—and what it is not
 
-- [The Problem](#the-problem)
-- [Architecture & Security Pipeline](#architecture--security-pipeline)
-- [Features](#features)
-- [Supported Tools & Providers](#supported-tools--providers)
-- [Installation](#installation)
-- [Quickstart](#quickstart)
-- [Interactive Block — How It Looks](#interactive-block--how-it-looks)
-- [Use Cases](#use-cases)
-- [CLI Reference](#cli-reference)
-- [Policy Configuration](#policy-configuration)
-- [License](#license)
+Guardian is a **governance layer**, not an agent orchestrator. It does not replace Claude Code, Cursor, LangGraph, CrewAI, OpenAI Agents, or MCP. It sits beside them and enforces boundaries around their model traffic.
 
----
+The stable surface today is the local LLM gateway and Python SDK. The tool-policy engine is the foundation for the next runtime layer; filesystem, shell, Git, and MCP execution adapters are planned integrations rather than completed features.
 
-## The Problem
+## Core capabilities
 
-| Risk | Description |
-| :--- | :--- |
-| **💸 Cost Runaways** | Agents operate in loops. A stuck agent can rack up a **$100+ API bill overnight** with zero warning. |
-| **🔒 Secret Leaks** | Agents read your entire workspace. One `.env` file with an `AWS_SECRET_KEY` in context, and that credential silently travels to an Anthropic or OpenAI cloud server. |
-| **🏛 Compliance Risk** | Sending unauthorized PII (SSNs, emails, Aadhaar) to public LLM APIs violates GDPR, HIPAA, and India's DPDP Act. |
+### Protect data before it leaves the machine
 
----
+- Secret detection for common cloud, Git, payment, and API credentials.
+- Offline PII detection for email, phone, SSN, Aadhaar, PAN, UPI, passport, and cards.
+- Optional Presidio-backed detection for broader PII coverage.
+- Line-aware violations with redaction or blocking policies.
+- Output checks for secrets and PII returned by a model.
+- Local logs with no default cloud telemetry.
 
-## Architecture & Security Pipeline
+### Control model usage
 
-Every request passes through a strict local pipeline before reaching the cloud:
+- OpenAI-compatible, Anthropic-compatible, and native Gemini proxy routes.
+- Token counting and safe cost estimates across providers.
+- Daily, monthly, per-session, and maximum-input-token limits.
+- Local spend ledger and usage analytics.
+- Prompt normalization, history trimming, and optional terse mode.
 
+### Establish deterministic action policy
+
+The policy foundation supports model-independent `allow`, `deny`, and `approval_required` decisions, default-deny behavior, wildcard tool matching, and argument type/enum/regex validation.
+
+## How it works
+
+```text
+Receive request → resolve policy → optimize/count → enforce limits
+      → scan prompt/files → block, redact, flag, or forward
+      → scan response → record local usage, cost, and decisions
 ```
-Agent / Dev                  Guardian Runtime (local)              Cloud LLM
-     │                              │                                  │
-     │  1. Prompt + Files           │                                  │
-     │ ────────────────────────────▶│                                  │
-     │                              │ [File Router]                    │
-     │                              │ ├─ Code files  → Secret Scanner  │
-     │                              │ └─ Doc files   → MarkItDown → MD │
-     │                              │                                  │
-     │                              │ [Security Guards]                │
-     │                              │ ├─ Regex: AWS / GitHub / OAI keys│
-     │                              │ ├─ PII: SSN / Aadhaar / email    │
-     │                              │ ├─ Jailbreak patterns (40+)      │
-     │                              │ └─ Report exact line number      │
-     │                              │                                  │
-     │                              │ [Interactive Block]              │
-     │  "line 3: secret. y/n?" ◀──  │  Ask user before dropping        │
-     │                              │                                  │
-     │                              │ [Token Optimizer]                │
-     │                              │ ├─ tiktoken counting             │
-     │                              │ ├─ Whitespace normalization      │
-     │                              │ └─ Terse Mode injection          │
-     │                              │                                  │
-     │                              │ [FinOps Budget Guard]            │
-     │                              │ └ Block if daily_budget exceeded │
-     │                              │                                  │
-     │                              │  2. Clean, verified prompt       │
-     │                              │ ────────────────────────────────▶│
-     │                              │                                  │
-     │                              │  3. LLM Response                 │
-     │                              │◀──────────────────────────────── │
-     │                              │                                  │
-     │                              │ [Output Guard]                   │
-     │                              │  Audit response for leaks        │
-     │                              │                                  │
-     │  4. Optimzied Response       │                                  │
-     │◀──────────────────────────── │                                  │
-```
-
----
-
-## Features
-
-| # | Feature | Description |
-| :- | :--- | :--- |
-| 01 | 🔑 **Secret Scanner** | Detects AWS keys, GitHub tokens, OpenAI/Anthropic keys, Stripe secrets, Razorpay, Groq. Reports the exact **line number**. |
-| 02 | 👤 **PII Detector** | Catches Aadhaar, PAN, SSN, credit cards, email, phone, passport. Fully offline. |
-| 03 | 🛡️ **Jailbreak Guard** | 40+ patterns detecting DAN mode, role-play attacks, and prompt injection. |
-| 04 | 💬 **Interactive y/n Override** | Replies inside your chat: *"Secret on line 3. Proceed? y/n"* — stays in the flow. Works on OpenAI, Anthropic, and Gemini formats. |
-| 05 | 📄 **Document Converter** | PDF, DOCX, XLSX → Markdown via Microsoft MarkItDown. Also available as a CLI command. |
-| 06 | 💸 **Hard Budget Caps** | Set `daily_budget: 5.00`. Guardian blocks any request that would push you over. |
-| 07 | ⚡ **Terse Mode** | Injects a system prompt forcing concise replies. Cuts output tokens **40–70%** in benchmarks. |
-| 08 | 🌐 **Universal Proxy** | Speaks OpenAI, Anthropic, AND native Gemini (`/v1beta/models/{model}:generateContent`) formats. |
-| 09 | 📊 **Session Analytics** | Tracks cost, tokens, blocks, and conversions locally. Query via `guardian_runtime analytics` or `GET /stats`. |
-
----
-
-## Supported Tools & Providers
-
-| Category | Tools |
-| :--- | :--- |
-| **Visual IDEs** | Cursor, Windsurf, VS Code (via Cline/RooCode) |
-| **Terminal Agents** | Claude Code, Aider, GitHub Copilot CLI |
-| **Frameworks** | LangChain, AutoGen, LlamaIndex, CrewAI |
-| **LLM Providers** | OpenAI, Anthropic Claude, Google Gemini |
-| **API Formats** | OpenAI REST, Anthropic REST, Gemini v1beta (native) |
-
----
-
-## Installation
-
-```bash
-# Full install (all providers + document converter + ML scanner)
-pip install "guardian_runtime[all]"
-
-# Or install only what you need:
-pip install "guardian_runtime[openai]"
-pip install "guardian_runtime[anthropic]"
-pip install "guardian_runtime[gemini]"
-```
-
-*Done. No signup. No cloud account required.*
-
----
 
 ## Quickstart
 
-### 1. Start the proxy
+### Install
+
+```bash
+pip install guardian-runtime
+pip install "guardian-runtime[openai]"      # optional provider SDK
+pip install "guardian-runtime[anthropic]"   # optional provider SDK
+pip install "guardian-runtime[gemini]"      # optional provider SDK
+```
+
+### Start the gateway
 
 ```bash
 guardian_runtime proxy --port 8080
 ```
-
-### 2. Connect your AI tool
 
 ```bash
 # Claude Code
 export ANTHROPIC_BASE_URL=http://localhost:8080
 claude
 
-# Aider
+# Aider and OpenAI-compatible clients
 export OPENAI_API_BASE=http://localhost:8080/v1
 aider
-
-# Gemini CLI
-export HTTPS_PROXY=http://localhost:8080
-gemini
-
-# Cursor / Windsurf
-# Settings → AI → Base URL → http://localhost:8080
 ```
 
-### 3. Python SDK (optional)
+### Python SDK
 
 ```python
 from guardian_runtime import GuardianRuntime, GuardianRuntimeBlockedError
 
-gr = GuardianRuntime()  # zero-config
-
+guardian = GuardianRuntime()
 try:
-    response = gr.complete(
-        model="gpt-4o",
-        messages=[{"role": "user", "content": user_input}],
-        raise_on_block=True
+    result = guardian.complete(
+        model="gpt-4o-mini",
+        messages=[{"role": "user", "content": "Explain this function."}],
+        raise_on_block=True,
     )
-    print(response.content)
-except GuardianRuntimeBlockedError as e:
-    print(f"Blocked: {e.response.violations[0].detail}")
+    print(result.content)
+except GuardianRuntimeBlockedError as exc:
+    print("Blocked:", exc.response.violations)
 ```
 
----
+## Policies
 
-## Interactive Block — How It Looks
-
-When Guardian detects a secret or PII, instead of crashing your session, it replies **inside your chat window** as the assistant:
-
-```
-[GUARDIAN_RUNTIME BLOCKED] Your request was intercepted.
-
-Violation : secret
-Detail    : AWS Access Key ID found on line 3
-Line      : AWS_KEY=AKIAIOSFODNN7EXAMPLE
-
-Type y/n in your next message to proceed or cancel.
-```
-
-- Type **`y`** → Guardian bypasses the scanner for that single request only.
-- Type **`n`** → Block holds. The secret never leaves your machine.
-
----
-
-## 📈 Local Analytics Web Dashboard
-
-Guardian Runtime includes a built-in, premium web dashboard to visualize your local AI usage over time, entirely offline. 
-
-**What it provides:**
-- **Real-time KPIs**: Track Total Cost (Today), Tokens Processed, Threats Blocked, and Docs Converted.
-- **Visual Analytics**: Interactive dual-axis charts showing token consumption vs. blocked requests over a 7-day period.
-- **Privacy-first**: Fully offline and runs entirely on your local machine with a beautiful, responsive dark-mode UI.
-
-**How to access it:**
-1. Start the proxy server with the auto-open flag:
-   ```bash
-   guardian_runtime proxy --port 8080 -d
-   ```
-2. Or manually navigate to:
-   👉 **[http://localhost:8080/dashboard](http://localhost:8080/dashboard)**
-
----
-
-## Use Cases
-
-### Terminal Agents (Claude Code, Aider)
-```bash
-guardian_runtime proxy --port 8080
-export ANTHROPIC_BASE_URL=http://localhost:8080
-claude  # All Claude Code traffic is now protected
-```
-
-### Visual IDEs (Cursor, Windsurf)
-```
-1. guardian_runtime proxy --port 8080
-2. Cursor Settings (Cmd+,) → Models → Override Base URL
-3. Set to: http://localhost:8080
-```
-
-### Agentic Frameworks (LangChain, AutoGen)
-```python
-from langchain_openai import ChatOpenAI
-
-llm = ChatOpenAI(
-    model="gpt-4o",
-    base_url="http://localhost:8080/v1",
-    api_key="sk-proj-..."
-)
-```
-
-### Document Conversion
-```bash
-# Convert before uploading to any AI chat
-guardian_runtime convert report.pdf --out report.md
-```
-
----
-
-## CLI Reference
-
-| Command | Description |
-| :--- | :--- |
-| `guardian_runtime proxy --port 8080` | Start the local security proxy |
-| `guardian_runtime convert <file> --out <file.md>` | Convert PDF/DOCX/XLSX to Markdown |
-| `guardian_runtime scan "<text>"` | Manually scan any text for threats |
-| `guardian_runtime analytics` | Show today's cost, tokens, and blocks |
-| `guardian_runtime analytics --all` | Show all-time historical analytics |
-| `guardian_runtime logs` | Tail the live JSONL event stream |
-| `guardian_runtime init` | Generate a boilerplate `policy.yaml` |
-| `guardian_runtime validate` | Check `policy.yaml` for syntax errors |
-| `guardian_runtime status` | Show health of local installation |
-| `guardian_runtime clean` | Delete all local data and logs |
-| `GET /stats` | Live REST endpoint (while proxy is running) |
-
----
-
-## Policy Configuration
-
-Run `guardian_runtime init` to generate a `policy.yaml`, then customize:
+Policies are strict YAML files. Unknown or misspelled fields fail validation instead of being silently ignored.
 
 ```yaml
 version: "1.0"
+name: "local-development"
+interactive_mode: off
 agents:
   default:
     llm:
       provider: openai
-      default_model: gpt-4o
-
+      default_model: gpt-4o-mini
     input_guard:
-      scanner_enabled: true         # Secret + PII scanning
-      jailbreak_detection: true     # 40+ jailbreak patterns
-      scanner_action: block         # "block" or "warn"
-
+      scanner_enabled: true
+      detect_entities: [secret, email, phone]
+      scanner_action: block
+      jailbreak_detection: true
     cost:
-      daily_budget: 5.00            # Hard block at $5/day
-      max_input_tokens: 20000       # Block oversized context windows
-
-    optimizer:
-      enabled: true
-      terse_mode: true              # Cuts output tokens 40–70%
-      max_history_messages: 20      # Trim old chat history
+      daily_budget: 5.00
+      monthly_budget: 50.00
+      per_session_limit: 1.00
+      max_input_tokens: 16000
+    tools:
+      default_action: deny
+      allowed: [filesystem.read, git.diff]
+      approval_required: [filesystem.write, shell.execute]
+      denied: [git.push]
 ```
 
----
+```bash
+guardian_runtime validate policies/production.yaml
+```
+
+See [`policies/`](policies/) for minimal, development, optimized, provider-specific, and production examples.
+
+## CLI
+
+```bash
+guardian_runtime --help
+guardian_runtime init
+guardian_runtime proxy --port 8080
+guardian_runtime validate policies/dev.yaml
+guardian_runtime scan "text to inspect"
+guardian_runtime convert file.pdf --out file.md
+guardian_runtime analytics
+guardian_runtime dashboard
+```
+
+## Integrations and scope
+
+| Surface | Status |
+| --- | --- |
+| OpenAI, Anthropic, and native Gemini traffic | Supported |
+| Streaming responses | Supported at engine/proxy level |
+| Cursor, Windsurf, Aider, Claude Code | Compatible through proxy configuration |
+| LangChain, AutoGen, LlamaIndex, CrewAI | Usable through HTTP or SDK integration |
+| MCP server/tool governance | Roadmap |
+| Filesystem, shell, Git, and HTTP action adapters | Roadmap |
+| RAG provenance and retrieval policy | Roadmap |
+
+## Local data and privacy
+
+Guardian stores state under `~/.guardian_runtime/` (`usage.json`, `spend.jsonl`, optional `pricing.yaml`, and `logs/`). Importing Guardian does not create pricing files or require cloud access. Configure logging carefully in production.
+
+## Roadmap
+
+### Reliability and compatibility
+
+- Provider contract tests for ordinary and streamed OpenAI, Anthropic, and Gemini traffic.
+- Proxy authentication, request limits, safe errors, and correlation IDs.
+- Redaction guarantees for logs, dashboards, and exceptions.
+- Implement or remove currently declared but unenforced options such as loop detection and automatic model downgrade.
+
+### Agent action firewall
+
+- Filesystem, shell, Git, HTTP, and database adapters.
+- Capability-based agent identity.
+- Risk-based approvals, step limits, and action budgets.
+
+### MCP and RAG governance
+
+- MCP discovery, server inspection, tool-schema analysis, and proxying.
+- Tool argument and destination policies.
+- RAG source provenance, access-aware retrieval, memory isolation, and poisoning signals.
+- OpenTelemetry-compatible traces for model calls, retrieval, guardrails, approvals, and tool execution.
+
+## Security model
+
+Guardian is defense in depth, not a guarantee that a model cannot be manipulated. Prompt injection is not reliably solved by pattern matching alone. Durable controls are least privilege, data provenance, deterministic authorization, sandboxing, output validation, and auditability.
+
+Please report security issues privately through the repository’s security process. Do not publish credentials, exploit details, or sensitive prompts in public issues.
+
+## Development
+
+```bash
+git clone https://github.com/ashp15205/guardian-runtime.git
+cd guardian-runtime
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
+pytest -q
+ruff check guardian_runtime tests
+python3 -m compileall -q guardian_runtime
+```
+
+The local handoff file `report.md` is intentionally ignored by Git and may be used to record checkpoint state for another agent.
+
+## Contributing
+
+Good first contributions include provider compatibility tests, security regression fixtures, safe logging tests, policy examples, filesystem/shell adapters with explicit sandbox boundaries, and MCP interoperability tests.
+
+Before opening a pull request, run the complete test and lint commands above. Security-sensitive changes should include a regression test and explain which data or action boundary they protect.
 
 ## License
 
-Released under the **MIT License**. Zero tracking. Zero cloud dependencies. Your code is yours.
+Guardian Runtime is released under the [MIT License](LICENSE).

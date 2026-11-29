@@ -67,5 +67,7 @@ test_config.json
 *.pem
 *.key
 
+*report.md
+
 # Internal planning files only (CHANGELOG is public)
 guardian-clean.zip
