@@ -1,14 +1,29 @@
+<div align="center">
+
 # Guardian Runtime
 
-## Local-first security and governance for AI applications
+### One Runtime. Every Agent. Every Action.
 
-Guard the boundary between your agent and the cloud.
+**Guard the boundary between your agent and the cloud.**
 
-[![Version](https://img.shields.io/badge/version-1.3.0-00ff88?style=for-the-badge)](https://github.com/ashp15205/guardian-runtime/releases) [![PyPI](https://img.shields.io/pypi/v/guardian-runtime?style=for-the-badge)](https://pypi.org/project/guardian-runtime/) [![License](https://img.shields.io/badge/license-MIT-blue?style=for-the-badge)](LICENSE)
+[![GitHub stars](https://img.shields.io/github/stars/ashp15205/guardian-runtime?style=flat-square&logo=github)](https://github.com/ashp15205/guardian-runtime/stargazers)
+[![PyPI](https://img.shields.io/pypi/v/guardian-runtime?style=flat-square&color=00ff88)](https://pypi.org/project/guardian-runtime/)
+[![Python](https://img.shields.io/badge/python-3.10%2B-3776ab?style=flat-square)](pyproject.toml)
+[![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
 
-Guardian Runtime is an offline-first Python SDK and local HTTP gateway that inspects AI traffic before it reaches external model providers. It protects prompts, files, responses, budgets, and policy decisions without requiring a hosted service or changing your agent framework.
+[Quickstart](#quickstart) · [Why Guardian](#why-guardian) · [Policies](#policies) · [CLI](#cli) · [Roadmap](#roadmap) · [Contributing](CONTRIBUTING.md)
 
-[Quickstart](#quickstart) · [Why Guardian](#why-guardian) · [Architecture](#how-it-works) · [Policies](#policies) · [Contributing](#contributing)
+```bash
+pip install guardian-runtime && guardian_runtime proxy --port 8080
+```
+
+</div>
+
+Guardian Runtime is an offline-first Python SDK and local HTTP gateway that inspects AI traffic before it reaches external model providers. It redacts secrets and PII, enforces token and cost budgets, and establishes deterministic tool-policy boundaries without requiring a hosted service or changing your agent framework.
+
+<p align="center">
+  <img src="docs/screenshot.png" alt="Guardian Runtime local dashboard and proxy" width="860" />
+</p>
 
 ## News
 
