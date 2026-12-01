@@ -44,3 +44,58 @@ def test_convert_document_success(mock_stat, mock_exists):
     
     # Cleanup
     del dc.MarkItDown
+
+
+@patch("guardian_runtime.optimizer.document_converter.MARKITDOWN_AVAILABLE", True)
+def test_convert_real_txt_and_md_uses_sha256_cache(tmp_path):
+    import guardian_runtime.optimizer.document_converter as dc
+
+    mock_md_instance = MagicMock()
+    mock_result = MagicMock()
+    mock_result.text_content = "# Hello\n\nBody text"
+    mock_md_instance.convert.return_value = mock_result
+    dc.MarkItDown = MagicMock(return_value=mock_md_instance)
+
+    try:
+        file_a = tmp_path / "doc_a.md"
+        file_b = tmp_path / "doc_b.txt"
+        file_a.write_text("# Hello\n\nBody text", encoding="utf-8")
+        file_b.write_text("# Hello\n\nBody text", encoding="utf-8")
+
+        converter = dc.DocumentConverter()
+        res_a = converter.convert(file_a)
+        res_b = converter.convert(file_b)
+
+        assert res_a.markdown == "# Hello\n\nBody text"
+        assert res_b is res_a
+        assert mock_md_instance.convert.call_count == 1
+    finally:
+        del dc.MarkItDown
+
+
+@patch("guardian_runtime.optimizer.document_converter.MARKITDOWN_AVAILABLE", True)
+def test_convert_stream_cleans_up_temp_file_on_error():
+    import io
+    import os
+
+    import guardian_runtime.optimizer.document_converter as dc
+
+    captured_paths = []
+
+    def failing_convert(path):
+        captured_paths.append(path)
+        raise ValueError("boom")
+
+    mock_md_instance = MagicMock()
+    mock_md_instance.convert.side_effect = failing_convert
+    dc.MarkItDown = MagicMock(return_value=mock_md_instance)
+
+    try:
+        converter = dc.DocumentConverter()
+        with pytest.raises(RuntimeError, match="MarkItDown conversion failed"):
+            converter.convert_stream(io.BytesIO(b"sample content"), "sample.txt")
+
+        assert len(captured_paths) == 1
+        assert not os.path.exists(captured_paths[0])
+    finally:
+        del dc.MarkItDown

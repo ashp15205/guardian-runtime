@@ -42,6 +42,37 @@ def _read_all_logs(max_days: int = 7) -> list[dict]:
     return records
 
 
+def _compute_optimizer_stats(records: list[dict]) -> dict:
+    opt_events = [r for r in records if r.get("event") == "optimizer_savings"]
+    if not opt_events:
+        return {
+            "active": False,
+            "total_runs": 0,
+            "total_tokens_saved": 0,
+            "total_cost_saved": 0.0,
+            "actions_breakdown": {},
+        }
+
+    total_tokens_saved = 0
+    total_cost_saved = 0.0
+    actions_breakdown: dict[str, int] = {}
+
+    for ev in opt_events:
+        meta = ev.get("metadata") or {}
+        total_tokens_saved += int(meta.get("tokens_saved", 0) or 0)
+        total_cost_saved += float(meta.get("estimated_cost_saved", 0.0) or 0.0)
+        for action in meta.get("actions_taken") or []:
+            actions_breakdown[action] = actions_breakdown.get(action, 0) + 1
+
+    return {
+        "active": True,
+        "total_runs": len(opt_events),
+        "total_tokens_saved": total_tokens_saved,
+        "total_cost_saved": round(total_cost_saved, 6),
+        "actions_breakdown": actions_breakdown,
+    }
+
+
 def _compute_stats(records: list[dict]) -> dict:
     """Compute aggregated stats from log records."""
     total = len(records)
@@ -180,6 +211,14 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       <div class="stat-card warn"><div class="stat-label">Total Cost</div><div class="stat-value" id="s-cost">—</div><div class="stat-sub">USD (last 7 days)</div></div>
       <div class="stat-card"><div class="stat-label">Input Tokens</div><div class="stat-value" id="s-in-tok">—</div></div>
       <div class="stat-card"><div class="stat-label">Output Tokens</div><div class="stat-value" id="s-out-tok">—</div></div>
+      <div class="stat-card"><div class="stat-label">Optimizer &amp; Terse Savings</div><div class="stat-value" id="s-opt-tok">—</div><div class="stat-sub" id="s-opt-cost">Optimizer Inactive</div></div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Optimizer Actions Breakdown</div>
+      <div id="optimizer-chart">
+        <div class="empty-state">Optimizer Inactive</div>
+      </div>
     </div>
 
     <!-- Violations by type -->
@@ -289,8 +328,45 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       }
     }
 
+    async function loadOptimizerStats() {
+      try {
+        const r = await fetch('/api/optimizer-stats');
+        const d = await r.json();
+        const tokEl = document.getElementById('s-opt-tok');
+        const costEl = document.getElementById('s-opt-cost');
+        const chart = document.getElementById('optimizer-chart');
+
+        if (!d.active) {
+          tokEl.textContent = '0';
+          costEl.textContent = 'Optimizer Inactive';
+          chart.innerHTML = '<div class="empty-state">Optimizer Inactive</div>';
+          return;
+        }
+
+        tokEl.textContent = fmt(d.total_tokens_saved) + ' tok';
+        costEl.textContent = fmtCost(d.total_cost_saved) + ' saved (' + d.total_runs + ' runs)';
+
+        const breakdown = d.actions_breakdown || {};
+        const keys = Object.keys(breakdown);
+        if (keys.length === 0) {
+          chart.innerHTML = '<div class="empty-state">No compression actions recorded yet</div>';
+        } else {
+          const max = Math.max(...Object.values(breakdown));
+          chart.innerHTML = keys.map(k => `
+            <div class="viol-row">
+              <div class="viol-label">${k}</div>
+              <div class="viol-bar-wrap"><div class="viol-bar" style="width:${Math.round(breakdown[k]/max*100)}%; background: var(--accent);"></div></div>
+              <div class="viol-count">${breakdown[k]}</div>
+            </div>`).join('');
+        }
+      } catch(e) {
+        console.error('optimizer stats error', e);
+      }
+    }
+
     function refresh() {
       loadStats();
+      loadOptimizerStats();
       loadEvents();
       document.getElementById('last-refresh').textContent =
         'Last updated: ' + new Date().toLocaleTimeString();
@@ -318,6 +394,11 @@ def create_dashboard_app() -> FastAPI:
     async def api_stats():
         records = _read_all_logs()
         return JSONResponse(content=_compute_stats(records))
+
+    @app.get("/api/optimizer-stats")
+    async def api_optimizer_stats():
+        records = _read_all_logs()
+        return JSONResponse(content=_compute_optimizer_stats(records))
 
     @app.get("/api/events")
     async def api_events(limit: int = 50):

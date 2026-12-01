@@ -89,6 +89,20 @@ class GuardianRuntimeEngine:
                 "estimated_cost_saved": opt_result.estimated_cost_saved,
                 "guidance": opt_result.guidance,
             }
+            self.logger.log_event(
+                "optimizer_savings",
+                agent_id,
+                session_id,
+                [],
+                {
+                    "original_tokens": opt_result.original_tokens,
+                    "optimized_tokens": opt_result.optimized_tokens,
+                    "tokens_saved": max(0, opt_result.original_tokens - opt_result.optimized_tokens),
+                    "savings_pct": opt_result.savings_pct,
+                    "estimated_cost_saved": opt_result.estimated_cost_saved,
+                    "actions_taken": opt_result.actions_taken,
+                },
+            )
             if opt_result.guidance:
                 for g in opt_result.guidance:
                     self.logger.log_event("optimizer_guidance", agent_id, session_id, [], {"message": g})
@@ -228,6 +242,20 @@ class GuardianRuntimeEngine:
                 "estimated_cost_saved": opt_result.estimated_cost_saved,
                 "guidance": opt_result.guidance,
             }
+            self.logger.log_event(
+                "optimizer_savings",
+                agent_id,
+                session_id,
+                [],
+                {
+                    "original_tokens": opt_result.original_tokens,
+                    "optimized_tokens": opt_result.optimized_tokens,
+                    "tokens_saved": max(0, opt_result.original_tokens - opt_result.optimized_tokens),
+                    "savings_pct": opt_result.savings_pct,
+                    "estimated_cost_saved": opt_result.estimated_cost_saved,
+                    "actions_taken": opt_result.actions_taken,
+                },
+            )
             if opt_result.guidance:
                 for g in opt_result.guidance:
                     self.logger.log_event("optimizer_guidance", agent_id, session_id, [], {"message": g})
