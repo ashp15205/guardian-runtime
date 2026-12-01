@@ -7,7 +7,7 @@
 **Guard the boundary between your agent and the cloud.**
 
 [![GitHub stars](https://img.shields.io/github/stars/ashp15205/guardian-runtime?style=flat-square&logo=github)](https://github.com/ashp15205/guardian-runtime/stargazers)
-[![PyPI](https://img.shields.io/pypi/v/guardian-runtime?style=flat-square&color=00ff88)](https://pypi.org/project/guardian-runtime/)
+[![PyPI](https://img.shields.io/pypi/v/guardian-runtime?style=flat-square&color=red)](https://pypi.org/project/guardian-runtime/)
 [![Python](https://img.shields.io/badge/python-3.10%2B-3776ab?style=flat-square)](pyproject.toml)
 [![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
 
