@@ -1,6 +1,8 @@
 """Token counting — tiktoken with fallback for non-OpenAI models."""
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 
 def _word_estimate(text: str) -> int:
     """Fallback: estimate tokens as ~1.3x word count."""
@@ -66,17 +68,20 @@ def count_messages_tokens(messages: list[dict], model: str = "gpt-4o") -> int:
         return _word_estimate(text_content) + len(messages) * 4 + 2
 
 
-def messages_to_text(messages: list[dict]) -> str:
-    """Concatenate message contents for guard scanning."""
-    parts: list[str] = []
+def message_text_fields(messages: list[dict]) -> Iterator[tuple[dict, str]]:
+    """Yield the text fields in scan order so offsets can be mapped back."""
     for message in messages:
         content = message.get("content")
         if isinstance(content, str) and content.strip():
-            parts.append(content)
+            yield message, "content"
         elif isinstance(content, list):
             for block in content:
                 if isinstance(block, dict) and block.get("type") == "text":
-                    text_val = block.get("text")
-                    if isinstance(text_val, str) and text_val.strip():
-                        parts.append(text_val)
-    return "\n".join(parts)
+                    text = block.get("text")
+                    if isinstance(text, str) and text.strip():
+                        yield block, "text"
+
+
+def messages_to_text(messages: list[dict]) -> str:
+    """Concatenate message contents for guard scanning."""
+    return "\n".join(obj[key] for obj, key in message_text_fields(messages))

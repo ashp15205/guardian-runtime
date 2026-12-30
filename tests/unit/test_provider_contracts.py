@@ -1,6 +1,7 @@
 """Contract tests for OpenAI, Anthropic, and Gemini providers and proxy routes."""
 from __future__ import annotations
 
+from copy import deepcopy
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -9,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from guardian_runtime.core.engine import GuardianRuntimeEngine
 from guardian_runtime.core.policy import Policy
+from guardian_runtime.core.storage import LocalStorage
 from guardian_runtime.logging.local import LocalLogger
 from guardian_runtime.providers.anthropic_provider import AnthropicProvider
 from guardian_runtime.providers.gemini_provider import GeminiProvider
@@ -195,7 +197,8 @@ def test_engine_blocks_secret_before_calling_provider(tmp_path):
     mock_provider.complete.assert_not_called()
 
 
-def test_engine_redacts_pii_before_calling_provider(tmp_path):
+@pytest.fixture
+def redact_runtime(tmp_path):
     policy = Policy.model_validate(
         {
             "version": "1.0",
@@ -203,9 +206,10 @@ def test_engine_redacts_pii_before_calling_provider(tmp_path):
             "agents": {
                 "default": {
                     "llm": {"provider": "openai", "default_model": "gpt-4o-mini"},
+                    "optimizer": {"enabled": False},
                     "input_guard": {
                         "scanner_enabled": True,
-                        "detect_entities": ["email"],
+                        "detect_entities": ["email", "credit_card"],
                         "scanner_action": "redact",
                     },
                 }
@@ -222,10 +226,16 @@ def test_engine_redacts_pii_before_calling_provider(tmp_path):
     )
     runtime = GuardianRuntimeEngine(
         policy,
+        storage=LocalStorage(tmp_path),
         logger=LocalLogger(tmp_path),
         providers={"openai": mock_provider},
     )
 
+    return runtime, mock_provider
+
+
+def test_engine_redacts_pii_before_calling_provider(redact_runtime):
+    runtime, mock_provider = redact_runtime
     resp = runtime.complete(
         model="gpt-4o-mini",
         messages=[{"role": "user", "content": "Email me at alice@example.com"}],
@@ -233,6 +243,48 @@ def test_engine_redacts_pii_before_calling_provider(tmp_path):
     assert resp.blocked is False
     sent_messages = mock_provider.complete.call_args.args[1]
     assert "alice@example.com" not in sent_messages[0]["content"]
+
+
+@pytest.mark.parametrize("method", ["complete", "stream"])
+def test_redaction_preserves_history_and_content_blocks(redact_runtime, method):
+    runtime, provider = redact_runtime
+    messages = [
+        {"role": "system", "content": "Owner: owner@example.com"},
+        {"role": "user", "content": "First line\nalice@example.com"},
+        {"role": "assistant", "content": "Reply to alice@example.com"},
+        {"role": "user", "content": [
+            {"type": "text", "text": "Copy bob@example.com", "id": "a"},
+            {"type": "image_url", "image_url": {"url": "https://example.org/photo"}},
+            {"type": "text", "text": "  "},
+            {"type": "text", "text": "Then continue"},
+        ]},
+    ]
+    original = deepcopy(messages)
+    if method == "stream":
+        provider.stream.return_value = iter(["ok"])
+        list(runtime.stream(messages=messages))
+    else:
+        runtime.complete(messages=messages)
+
+    assert messages == original
+    expected = deepcopy(original)
+    expected[0]["content"] = "Owner: [EMAIL_REDACTED]"
+    expected[1]["content"] = "First line\n[EMAIL_REDACTED]"
+    expected[2]["content"] = "Reply to [EMAIL_REDACTED]"
+    expected[3]["content"][0]["text"] = "Copy [EMAIL_REDACTED]"
+    assert getattr(provider, method).call_args.args[1] == expected
+
+
+def test_redaction_covers_a_match_across_messages(redact_runtime):
+    runtime, provider = redact_runtime
+    runtime.complete(messages=[
+        {"role": "user", "content": "Card: 4111 1111"},
+        {"role": "user", "content": "1111 1111 ends here"},
+    ])
+    assert provider.complete.call_args.args[1] == [
+        {"role": "user", "content": "Card: [CREDIT_CARD_REDACTED]"},
+        {"role": "user", "content": "[CREDIT_CARD_REDACTED] ends here"},
+    ]
 
 
 # ---------------------------------------------------------------------------

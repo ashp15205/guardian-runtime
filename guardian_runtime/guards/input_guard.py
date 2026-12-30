@@ -25,7 +25,6 @@ class InputGuard:
     def check(self, text: str, agent_policy: AgentPolicy) -> GuardCheckResult:
         config = agent_policy.input_guard or InputGuardConfig()
         violations: list[Violation] = []
-        working_text = text
 
         if config.jailbreak_detection:
             jb = self._jailbreak.detect(text)
@@ -43,6 +42,7 @@ class InputGuard:
                     )
                 )
 
+        matches = []
         if config.scanner_enabled:
             enabled = self._enabled_entities(config)
             detector = PIIDetector(enabled_types=enabled)
@@ -72,17 +72,29 @@ class InputGuard:
                     )
                 )
 
-            if matches and config.scanner_action == ScannerAction.REDACT:
-                working_text = detector.redact(text)
-
         blocking = any(v.action == "blocked" for v in violations)
         allowed = not blocking
 
         if config.scanner_action == ScannerAction.REDACT and violations and not blocking:
+            # Keep the original offsets for structured requests. Merge overlaps
+            # before replacing text so a second match cannot shift the first.
+            redactions: list[tuple[int, int, str]] = []
+            for match in sorted(matches, key=lambda m: m.start):
+                if redactions and match.start < redactions[-1][1]:
+                    start, end, placeholder = redactions[-1]
+                    redactions[-1] = (start, max(end, match.end), placeholder)
+                else:
+                    placeholder = f"[{match.pii_type.value.upper()}_REDACTED]"
+                    redactions.append((match.start, match.end, placeholder))
+
+            processed = text
+            for start, end, placeholder in reversed(redactions):
+                processed = processed[:start] + placeholder + processed[end:]
             return GuardCheckResult(
                 allowed=True,
                 violations=violations,
-                processed_text=working_text,
+                processed_text=processed,
+                redactions=redactions,
             )
 
         return GuardCheckResult(allowed=allowed, violations=violations)

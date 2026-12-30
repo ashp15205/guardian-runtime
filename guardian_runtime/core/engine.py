@@ -16,6 +16,7 @@ from guardian_runtime.finops.cost_calculator import estimate_cost
 from guardian_runtime.finops.token_counter import (
     count_messages_tokens,
     count_tokens,
+    message_text_fields,
     messages_to_text,
 )
 from guardian_runtime.guards.input_guard import InputGuard
@@ -163,8 +164,8 @@ class GuardianRuntimeEngine:
                 return response
 
         llm_messages = messages
-        if input_result.processed_text is not None:
-            llm_messages = self._apply_redacted_input(messages, input_result.processed_text)
+        if input_result.redactions:
+            llm_messages = self._apply_redacted_input(messages, input_result.redactions)
 
         chat_provider = self._get_provider(provider_name)
         llm_kwargs = {
@@ -315,8 +316,8 @@ class GuardianRuntimeEngine:
                 return
 
         llm_messages = messages
-        if input_result.processed_text is not None:
-            llm_messages = self._apply_redacted_input(messages, input_result.processed_text)
+        if input_result.redactions:
+            llm_messages = self._apply_redacted_input(messages, input_result.redactions)
 
         chat_provider = self._get_provider(provider_name)
         llm_kwargs = {
@@ -513,11 +514,34 @@ class GuardianRuntimeEngine:
         return answer == "y"
 
     @staticmethod
-    def _apply_redacted_input(messages: list[dict[str, Any]], redacted: str) -> list[dict[str, Any]]:
-        """Replace the last user message content with redacted text."""
-        updated = [dict(m) for m in messages]
-        for idx in range(len(updated) - 1, -1, -1):
-            if updated[idx].get("role") == "user":
-                updated[idx] = {**updated[idx], "content": redacted}
-                break
+    def _apply_redacted_input(
+        messages: list[dict[str, Any]], redactions: list[tuple[int, int, str]]
+    ) -> list[dict[str, Any]]:
+        """Project sorted scan offsets onto copies of the original text fields."""
+        updated = [dict(message) for message in messages]
+        for message in updated:
+            if isinstance(message.get("content"), list):
+                message["content"] = [
+                    dict(block) if isinstance(block, dict) else block
+                    for block in message["content"]
+                ]
+
+        offset = index = 0
+        for obj, key in message_text_fields(updated):
+            text = obj[key]
+            limit = offset + len(text)
+            parts = []
+            cursor = 0
+            while index < len(redactions) and redactions[index][0] < limit:
+                start, end, replacement = redactions[index]
+                if end > offset + cursor:
+                    parts.extend((text[cursor : max(cursor, start - offset)], replacement))
+                    cursor = min(end, limit) - offset
+                if end > limit:
+                    # A match can span the newline between two fields.
+                    break
+                index += 1
+            if parts:
+                obj[key] = "".join(parts) + text[cursor:]
+            offset = limit + 1  # messages_to_text joins fields with one newline
         return updated
