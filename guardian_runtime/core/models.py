@@ -25,6 +25,8 @@ class GuardCheckResult:
     allowed: bool
     violations: list[Violation] = field(default_factory=list)
     processed_text: str | None = None  # redacted text when action is redact
+    # Half-open offsets in the original scan text and their replacements.
+    redactions: list[tuple[int, int, str]] = field(default_factory=list)
 
 
 @dataclass
